@@ -1,0 +1,164 @@
+package dev.lighthome
+
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.ripple
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.pager.VerticalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+
+private val RowHeight = 68.dp
+private const val MaxAppsPerPage = 6
+
+/** Number of app rows that fit in [availableHeight]; shared by the home pager and the settings preview. */
+fun appsPerPage(availableHeight: androidx.compose.ui.unit.Dp): Int =
+    (availableHeight / RowHeight).toInt().coerceIn(1, MaxAppsPerPage)
+
+fun paginate(apps: List<AppEntry>, perPage: Int): List<List<AppEntry>> = apps.chunked(perPage)
+
+@OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+fun HomeScreen(
+    apps: List<AppEntry>,
+    resetSignal: Int,
+    notifiedPackages: Set<String>,
+    onLaunch: (AppEntry) -> Unit,
+    onOpenSettings: () -> Unit,
+) {
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.6f))
+            .combinedClickable(indication = null, interactionSource = null, onClick = {}, onLongClick = onOpenSettings)
+            .safeDrawingPadding()
+            .padding(horizontal = 32.dp),
+    ) {
+        BoxWithConstraints(Modifier.fillMaxSize()) {
+            val pages = paginate(apps, appsPerPage(maxHeight))
+            val pageCount = pages.size.coerceAtLeast(1)
+            val pagerState = rememberPagerState(pageCount = { pageCount })
+
+            LaunchedEffect(resetSignal) { pagerState.animateScrollToPage(0) }
+
+            VerticalPager(state = pagerState, modifier = Modifier.fillMaxSize()) { page ->
+                Column(
+                    Modifier.fillMaxSize(),
+                    verticalArrangement = Arrangement.Center,
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    pages.getOrNull(page).orEmpty().forEach { app ->
+                        AppRow(app, app.component.packageName in notifiedPackages, onLaunch, onOpenSettings)
+                    }
+                }
+            }
+            if (pageCount > 1) {
+                PageDots(pageCount, pagerState.currentPage, Modifier.align(Alignment.CenterEnd))
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun AppRow(app: AppEntry, hasDot: Boolean, onLaunch: (AppEntry) -> Unit, onLongPress: () -> Unit) {
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (pressed) 0.94f else 1f,
+        animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
+        label = "press",
+    )
+
+    // Only the text (plus a little padding) is tappable, not the full-width row.
+    Box(Modifier.fillMaxWidth().height(RowHeight), contentAlignment = Alignment.Center) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
+            modifier = Modifier
+                .graphicsLayer { scaleX = scale; scaleY = scale }
+                .clip(RoundedCornerShape(20.dp))
+                .combinedClickable(
+                    interactionSource = interaction,
+                    indication = ripple(),
+                    onClick = { onLaunch(app) },
+                    onLongClick = onLongPress,
+                )
+                .padding(horizontal = 16.dp, vertical = 6.dp),
+        ) {
+            Text(
+                text = app.label,
+                style = MaterialTheme.typography.headlineMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+                textAlign = TextAlign.Center,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false),
+            )
+            if (hasDot) {
+                Box(
+                    Modifier
+                        .align(Alignment.Top)
+                        .padding(start = 4.dp, top = 6.dp)
+                        .size(10.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.primary),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun PageDots(count: Int, current: Int, modifier: Modifier = Modifier) {
+    Column(
+        modifier.padding(end = 4.dp),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        repeat(count) { i ->
+            Box(
+                Modifier
+                    .padding(vertical = 5.dp)
+                    .size(10.dp)
+                    .clip(CircleShape)
+                    .background(
+                        if (i == current) {
+                            MaterialTheme.colorScheme.onSurface
+                        } else {
+                            MaterialTheme.colorScheme.onSurface.copy(alpha = 0.35f)
+                        },
+                    ),
+            )
+        }
+    }
+}
