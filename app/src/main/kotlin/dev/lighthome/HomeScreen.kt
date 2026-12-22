@@ -25,7 +25,15 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.pager.VerticalPager
+import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Velocity
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -57,7 +65,12 @@ fun HomeScreen(
     notifiedPackages: Map<String, Int>,
     onLaunch: (AppEntry) -> Unit,
     onOpenSettings: () -> Unit,
+    onPullDownAtTop: () -> Unit,
+    onPullUpAtBottom: () -> Unit,
 ) {
+    val pullDown by rememberUpdatedState(onPullDownAtTop)
+    val pullUp by rememberUpdatedState(onPullUpAtBottom)
+    val threshold = with(LocalDensity.current) { EdgePullThreshold.toPx() }
     Box(
         Modifier
             .fillMaxSize()
@@ -73,7 +86,11 @@ fun HomeScreen(
 
             LaunchedEffect(resetSignal) { pagerState.animateScrollToPage(0) }
 
-            VerticalPager(state = pagerState, modifier = Modifier.fillMaxSize()) { page ->
+            val edgePull = remember(pagerState, threshold) {
+                EdgePull(pagerState, threshold, onTop = { pullDown() }, onBottom = { pullUp() })
+            }
+
+            VerticalPager(state = pagerState, modifier = Modifier.fillMaxSize().nestedScroll(edgePull)) { page ->
                 Column(
                     Modifier.fillMaxSize(),
                     verticalArrangement = Arrangement.Center,
@@ -91,9 +108,57 @@ fun HomeScreen(
     }
 }
 
+private val EdgePullThreshold = 56.dp
+
+/**
+ * Overscroll past the first page (down) or the last page (up). Only gestures that start on that page count,
+ * so paging back to the first page and continuing doesn't also pull down the shade.
+ */
+private class EdgePull(
+    private val pager: PagerState,
+    private val threshold: Float,
+    private val onTop: () -> Unit,
+    private val onBottom: () -> Unit,
+) : NestedScrollConnection {
+    private var inGesture = false
+    private var startedAtTop = false
+    private var startedAtBottom = false
+    private var pull = 0f
+    private var fired = false
+
+    override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+        if (source == NestedScrollSource.UserInput && !inGesture) {
+            inGesture = true
+            startedAtTop = !pager.canScrollBackward
+            startedAtBottom = !pager.canScrollForward
+            pull = 0f
+            fired = false
+        }
+        return Offset.Zero
+    }
+
+    override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+        if (source != NestedScrollSource.UserInput || fired || available.y == 0f) return Offset.Zero
+        pull = if (pull != 0f && (pull > 0) != (available.y > 0)) available.y else pull + available.y
+        if (startedAtTop && pull > threshold) {
+            fired = true
+            onTop()
+        } else if (startedAtBottom && pull < -threshold) {
+            fired = true
+            onBottom()
+        }
+        return Offset.Zero
+    }
+
+    override suspend fun onPreFling(available: Velocity): Velocity {
+        inGesture = false
+        return Velocity.Zero
+    }
+}
+
 @OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun AppRow(app: AppEntry, count: Int, onLaunch: (AppEntry) -> Unit, onLongPress: () -> Unit) {
+internal fun AppRow(app: AppEntry, count: Int, onLaunch: (AppEntry) -> Unit, onLongPress: () -> Unit) {
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val scale by animateFloatAsState(

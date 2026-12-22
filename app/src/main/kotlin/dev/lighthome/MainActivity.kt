@@ -28,6 +28,7 @@ class MainActivity : ComponentActivity() {
     private var dotsEnabled by mutableStateOf(true)
     private var listenerGranted by mutableStateOf(false)
     private var showSettings by mutableStateOf(false)
+    private var showSearch by mutableStateOf(false)
     private var homeSignal by mutableIntStateOf(0)
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -44,6 +45,7 @@ class MainActivity : ComponentActivity() {
             LightHomeTheme {
                 val notified by NotificationDotsService.notifiedPackages.collectAsState()
                 BackHandler(enabled = showSettings) { showSettings = false }
+                BackHandler(enabled = showSearch && !showSettings) { showSearch = false }
                 if (showSettings) {
                     SettingsScreen(
                         apps = allApps,
@@ -65,7 +67,17 @@ class MainActivity : ComponentActivity() {
                         notifiedPackages = if (dotsEnabled && listenerGranted) notified else emptyMap(),
                         onLaunch = ::launch,
                         onOpenSettings = { showSettings = true },
+                        onPullDownAtTop = ::expandNotifications,
+                        onPullUpAtBottom = { showSearch = true },
                     )
+                    if (showSearch) {
+                        SearchScreen(
+                            apps = allApps,
+                            notifiedPackages = if (dotsEnabled && listenerGranted) notified else emptyMap(),
+                            onLaunch = { showSearch = false; launch(it) },
+                            onDismiss = { showSearch = false },
+                        )
+                    }
                 }
             }
         }
@@ -84,6 +96,7 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         showSettings = false
+        showSearch = false
         homeSignal++
     }
 
@@ -136,6 +149,16 @@ class MainActivity : ComponentActivity() {
             startActivity(intent)
         } catch (_: ActivityNotFoundException) {
             refresh()
+        }
+    }
+
+    /** StatusBarManager.expandNotificationsPanel() isn't public API, but launchers have long called it this way. */
+    @android.annotation.SuppressLint("WrongConstant")
+    private fun expandNotifications() {
+        try {
+            val statusBar = getSystemService("statusbar")
+            Class.forName("android.app.StatusBarManager").getMethod("expandNotificationsPanel").invoke(statusBar)
+        } catch (_: Exception) {
         }
     }
 

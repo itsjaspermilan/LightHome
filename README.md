@@ -8,6 +8,7 @@ A minimal, text-only Android home-screen launcher: your apps as a paged list of 
 - Page size adapts to screen height (1 to 6 apps per page), with page indicator dots when there is more than one page.
 - Custom app order via drag-and-drop; new apps are appended alphabetically.
 - Hide apps from the home screen without uninstalling them.
+- Swipe down on the first page to open the notification shade; swipe up on the last page to search all apps (hidden ones too) with the keyboard.
 - Notification counts: a red badge next to apps with active notifications showing how many (optional).
 - Material 3 theming that follows the wallpaper colors and system dark theme; translucent background over the wallpaper.
 - Live preview of how apps are split across home pages in settings.
@@ -23,6 +24,8 @@ A minimal, text-only Android home-screen launcher: your apps as a paged list of 
 
 **Gestures.**
 - Long-press an app name or any empty area of the home screen to open Settings.
+- Swipe down on the first page to pull down the notification shade.
+- Swipe up on the last page (or on the only page) to open search. The keyboard opens straight away; results include hidden apps, names that start with what you type come first, and the keyboard's Go key opens the top result. Back or Home closes it.
 - Back closes Settings.
 
 **Settings.**
@@ -37,13 +40,14 @@ A minimal, text-only Android home-screen launcher: your apps as a paged list of 
 
 Only notifications that are clearable and not ongoing are counted (group summaries are skipped), and Light Home's own notifications are ignored. Turning the toggle off or revoking access removes the badges.
 
-There is no in-app app drawer or search; every non-hidden app is on the home pages, and hidden apps are only managed in Settings.
+There is no app drawer; every non-hidden app is on the home pages, and hidden apps are reached through search.
 
 ## Permissions
 
 | Permission / capability | Why |
 | --- | --- |
 | Query launcher apps (`<queries>` for `MAIN`/`LAUNCHER` intents) | List installed launchable apps. |
+| Expand status bar (`EXPAND_STATUS_BAR`, normal permission, granted at install) | Open the notification shade when you swipe down on the first page. |
 | Notification access (`BIND_NOTIFICATION_LISTENER_SERVICE`, user-granted) | Count active notifications per app for the badges. Only package names are used; notification content is not read or stored. |
 
 No internet or other runtime permissions are requested. App order, hidden apps, and the dots setting are stored locally in app preferences; backup is disabled.
@@ -78,6 +82,7 @@ app/src/main/
   kotlin/dev/lighthome/
     MainActivity.kt                    Entry point; state, app launching, settings intents
     HomeScreen.kt                      Paged text list, page dots, notification count badges
+    SearchScreen.kt                    Keyboard search over all apps, including hidden ones
     SettingsScreen.kt                  Reorder/hide apps, page preview, appearance and dots options
     AppRepository.kt                   Installed-app query; persists order, hidden set, dots toggle
     NotificationDotsService.kt         Listener counting notifications per package
