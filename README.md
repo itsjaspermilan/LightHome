@@ -8,7 +8,7 @@ A minimal, text-only Android home-screen launcher: your apps as a paged list of 
 - Page size adapts to screen height (1 to 6 apps per page), with page indicator dots when there is more than one page.
 - Custom app order via drag-and-drop; new apps are appended alphabetically.
 - Hide apps from the home screen without uninstalling them.
-- Notification dots next to apps that have active notifications (optional).
+- Notification counts: a red badge next to apps with active notifications showing how many (optional).
 - Material 3 theming that follows the wallpaper colors and system dark theme; translucent background over the wallpaper.
 - Live preview of how apps are split across home pages in settings.
 
@@ -33,9 +33,9 @@ A minimal, text-only Android home-screen launcher: your apps as a paged list of 
 **Enabling notification dots.**
 1. In Settings, turn on "Notification dots" (on by default).
 2. If access has not been granted, Android's Notification access screen for Light Home opens; allow it.
-3. Return to the launcher. A dot appears beside apps with a notification.
+3. Return to the launcher. A badge with the notification count appears beside apps with notifications.
 
-Dots are shown only for notifications that are clearable and not ongoing, and Light Home's own notifications are ignored. Turning the toggle off or revoking access removes the dots.
+Only notifications that are clearable and not ongoing are counted (group summaries are skipped), and Light Home's own notifications are ignored. Turning the toggle off or revoking access removes the badges.
 
 There is no in-app app drawer or search; every non-hidden app is on the home pages, and hidden apps are only managed in Settings.
 
@@ -44,7 +44,7 @@ There is no in-app app drawer or search; every non-hidden app is on the home pag
 | Permission / capability | Why |
 | --- | --- |
 | Query launcher apps (`<queries>` for `MAIN`/`LAUNCHER` intents) | List installed launchable apps. |
-| Notification access (`BIND_NOTIFICATION_LISTENER_SERVICE`, user-granted) | Detect which apps have active notifications for the dots. Only package names are used; notification content is not read or stored. |
+| Notification access (`BIND_NOTIFICATION_LISTENER_SERVICE`, user-granted) | Count active notifications per app for the badges. Only package names are used; notification content is not read or stored. |
 
 No internet or other runtime permissions are requested. App order, hidden apps, and the dots setting are stored locally in app preferences; backup is disabled.
 
@@ -64,10 +64,10 @@ app/src/main/
   AndroidManifest.xml                  HOME launcher activity, notification listener service
   kotlin/dev/lighthome/
     MainActivity.kt                    Entry point; state, app launching, settings intents
-    HomeScreen.kt                      Paged text list, page dots, notification dots
+    HomeScreen.kt                      Paged text list, page dots, notification count badges
     SettingsScreen.kt                  Reorder/hide apps, page preview, appearance and dots options
     AppRepository.kt                   Installed-app query; persists order, hidden set, dots toggle
-    NotificationDotsService.kt         Listener tracking packages with notifications
+    NotificationDotsService.kt         Listener counting notifications per package
     Theme.kt                           Material 3 theme
   res/                                 Icons and base theme
 ```

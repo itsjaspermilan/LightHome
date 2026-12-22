@@ -62,7 +62,7 @@ class MainActivity : ComponentActivity() {
                     HomeScreen(
                         apps = allApps.filter { it.key !in hidden },
                         resetSignal = homeSignal,
-                        notifiedPackages = if (dotsEnabled && listenerGranted) notified else emptySet(),
+                        notifiedPackages = if (dotsEnabled && listenerGranted) notified else emptyMap(),
                         onLaunch = ::launch,
                         onOpenSettings = { showSettings = true },
                     )

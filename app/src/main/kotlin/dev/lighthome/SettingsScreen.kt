@@ -241,7 +241,7 @@ fun SettingsScreen(
                         supportingContent = {
                             Text(
                                 if (dotsEnabled && !listenerGranted) "Tap to grant notification access"
-                                else "Show a dot next to apps with notifications",
+                                else "Show a count next to apps with notifications",
                             )
                         },
                         trailingContent = {

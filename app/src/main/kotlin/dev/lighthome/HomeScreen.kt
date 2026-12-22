@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -36,8 +37,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 
 private val RowHeight = 68.dp
+private val BadgeRed = androidx.compose.ui.graphics.Color(0xFFE5484D)
 private const val MaxAppsPerPage = 6
 
 /** Number of app rows that fit in [availableHeight]; shared by the home pager and the settings preview. */
@@ -51,7 +54,7 @@ fun paginate(apps: List<AppEntry>, perPage: Int): List<List<AppEntry>> = apps.ch
 fun HomeScreen(
     apps: List<AppEntry>,
     resetSignal: Int,
-    notifiedPackages: Set<String>,
+    notifiedPackages: Map<String, Int>,
     onLaunch: (AppEntry) -> Unit,
     onOpenSettings: () -> Unit,
 ) {
@@ -77,7 +80,7 @@ fun HomeScreen(
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     pages.getOrNull(page).orEmpty().forEach { app ->
-                        AppRow(app, app.component.packageName in notifiedPackages, onLaunch, onOpenSettings)
+                        AppRow(app, notifiedPackages[app.component.packageName] ?: 0, onLaunch, onOpenSettings)
                     }
                 }
             }
@@ -90,7 +93,7 @@ fun HomeScreen(
 
 @OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun AppRow(app: AppEntry, hasDot: Boolean, onLaunch: (AppEntry) -> Unit, onLongPress: () -> Unit) {
+private fun AppRow(app: AppEntry, count: Int, onLaunch: (AppEntry) -> Unit, onLongPress: () -> Unit) {
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val scale by animateFloatAsState(
@@ -124,15 +127,31 @@ private fun AppRow(app: AppEntry, hasDot: Boolean, onLaunch: (AppEntry) -> Unit,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f, fill = false),
             )
-            if (hasDot) {
+            if (count > 0) {
                 Box(
                     Modifier
-                        .align(Alignment.Top)
-                        .padding(start = 4.dp, top = 6.dp)
-                        .size(10.dp)
-                        .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.primary),
-                )
+                        .padding(start = 6.dp)
+                        .height(20.dp)
+                        .defaultMinSize(minWidth = 20.dp)
+                        .clip(RoundedCornerShape(7.dp))
+                        .background(BadgeRed)
+                        .padding(horizontal = 5.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = if (count > 99) "99+" else count.toString(),
+                        style = MaterialTheme.typography.labelMedium.copy(
+                            lineHeight = 12.sp,
+                            lineHeightStyle = androidx.compose.ui.text.style.LineHeightStyle(
+                                androidx.compose.ui.text.style.LineHeightStyle.Alignment.Center,
+                                androidx.compose.ui.text.style.LineHeightStyle.Trim.Both,
+                            ),
+                        ),
+                        fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+                        color = androidx.compose.ui.graphics.Color.White,
+                        maxLines = 1,
+                    )
+                }
             }
         }
     }
