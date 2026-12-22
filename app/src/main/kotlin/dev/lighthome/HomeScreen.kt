@@ -22,7 +22,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.pager.VerticalPager
 import androidx.compose.foundation.pager.PagerState
@@ -75,7 +79,8 @@ fun HomeScreen(
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.6f))
             .combinedClickable(indication = null, interactionSource = null, onClick = {}, onLongClick = onOpenSettings)
-            .safeDrawingPadding()
+            // Not safeDrawing: that includes the keyboard, and search's keyboard would resize the pages.
+            .windowInsetsPadding(WindowInsets.systemBars.union(WindowInsets.displayCutout))
             .padding(horizontal = 32.dp),
     ) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -84,6 +89,12 @@ fun HomeScreen(
             val pagerState = rememberPagerState(pageCount = { pageCount })
 
             LaunchedEffect(resetSignal) { pagerState.animateScrollToPage(0) }
+            // If the pages are re-split mid-scroll (screen size or app list changed), land on a whole page.
+            LaunchedEffect(pageCount, maxHeight) {
+                if (!pagerState.isScrollInProgress && pagerState.currentPageOffsetFraction != 0f) {
+                    pagerState.animateScrollToPage(pagerState.currentPage.coerceAtMost(pageCount - 1))
+                }
+            }
 
             val edgePull = remember(pagerState, threshold) {
                 EdgePull(pagerState, threshold, searchReveal, onTop = { pullDown() })
