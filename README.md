@@ -25,7 +25,7 @@ A minimal, text-only Android home-screen launcher: your apps as a paged list of 
 **Gestures.**
 - Long-press an app name or any empty area of the home screen to open Settings.
 - Swipe down on the first page to pull down the notification shade.
-- Swipe up on the last page (or on the only page) to open search. The keyboard opens straight away; results include hidden apps, names that start with what you type come first, and the keyboard's Go key opens the top result. Back or Home closes it.
+- Swipe up on the last page (or on the only page) to slide search up like one more page; it follows your finger and settles open or closed when you let go. The keyboard opens once it is fully up; results include hidden apps, names that start with what you type come first, and the keyboard's Go key opens the top result. Swipe down (with the results scrolled to the top) to slide back to the last page; Back or Home also closes it.
 - Back closes Settings.
 
 **Settings.**

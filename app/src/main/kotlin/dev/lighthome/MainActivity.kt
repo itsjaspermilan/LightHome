@@ -14,7 +14,15 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -28,7 +36,7 @@ class MainActivity : ComponentActivity() {
     private var dotsEnabled by mutableStateOf(true)
     private var listenerGranted by mutableStateOf(false)
     private var showSettings by mutableStateOf(false)
-    private var showSearch by mutableStateOf(false)
+    private var reveal: SearchReveal? = null
     private var homeSignal by mutableIntStateOf(0)
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -45,7 +53,11 @@ class MainActivity : ComponentActivity() {
             LightHomeTheme {
                 val notified by NotificationDotsService.notifiedPackages.collectAsState()
                 BackHandler(enabled = showSettings) { showSettings = false }
-                BackHandler(enabled = showSearch && !showSettings) { showSearch = false }
+                val scope = rememberCoroutineScope()
+                val searchReveal = remember { SearchReveal(scope) }
+                reveal = searchReveal
+                val searchVisible by remember { derivedStateOf { searchReveal.progress > 0f } }
+                BackHandler(enabled = searchVisible && !showSettings) { searchReveal.close() }
                 if (showSettings) {
                     SettingsScreen(
                         apps = allApps,
@@ -61,22 +73,31 @@ class MainActivity : ComponentActivity() {
                         onBack = { showSettings = false },
                     )
                 } else {
-                    HomeScreen(
-                        apps = allApps.filter { it.key !in hidden },
-                        resetSignal = homeSignal,
-                        notifiedPackages = if (dotsEnabled && listenerGranted) notified else emptyMap(),
-                        onLaunch = ::launch,
-                        onOpenSettings = { showSettings = true },
-                        onPullDownAtTop = ::expandNotifications,
-                        onPullUpAtBottom = { showSearch = true },
-                    )
-                    if (showSearch) {
-                        SearchScreen(
-                            apps = allApps,
-                            notifiedPackages = if (dotsEnabled && listenerGranted) notified else emptyMap(),
-                            onLaunch = { showSearch = false; launch(it) },
-                            onDismiss = { showSearch = false },
-                        )
+                    // Search sits like one more page below the last one: both slide together with the finger.
+                    BoxWithConstraints(Modifier.fillMaxSize()) {
+                        val height = constraints.maxHeight.toFloat()
+                        searchReveal.height = height
+                        Box(Modifier.graphicsLayer { translationY = -searchReveal.progress * height }) {
+                            HomeScreen(
+                                apps = allApps.filter { it.key !in hidden },
+                                resetSignal = homeSignal,
+                                notifiedPackages = if (dotsEnabled && listenerGranted) notified else emptyMap(),
+                                onLaunch = ::launch,
+                                onOpenSettings = { showSettings = true },
+                                onPullDownAtTop = ::expandNotifications,
+                                searchReveal = searchReveal,
+                            )
+                        }
+                        if (searchVisible) {
+                            Box(Modifier.graphicsLayer { translationY = (1f - searchReveal.progress) * height }) {
+                                SearchScreen(
+                                    apps = allApps,
+                                    notifiedPackages = if (dotsEnabled && listenerGranted) notified else emptyMap(),
+                                    reveal = searchReveal,
+                                    onLaunch = ::launch,
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -96,8 +117,14 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         showSettings = false
-        showSearch = false
+        reveal?.close()
         homeSignal++
+    }
+
+    // Leaving the launcher (e.g. after launching from search) starts fresh next time.
+    override fun onStop() {
+        super.onStop()
+        reveal?.snapClosed()
     }
 
     private fun refresh() {

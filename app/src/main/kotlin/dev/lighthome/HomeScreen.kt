@@ -66,10 +66,9 @@ fun HomeScreen(
     onLaunch: (AppEntry) -> Unit,
     onOpenSettings: () -> Unit,
     onPullDownAtTop: () -> Unit,
-    onPullUpAtBottom: () -> Unit,
+    searchReveal: SearchReveal,
 ) {
     val pullDown by rememberUpdatedState(onPullDownAtTop)
-    val pullUp by rememberUpdatedState(onPullUpAtBottom)
     val threshold = with(LocalDensity.current) { EdgePullThreshold.toPx() }
     Box(
         Modifier
@@ -87,7 +86,7 @@ fun HomeScreen(
             LaunchedEffect(resetSignal) { pagerState.animateScrollToPage(0) }
 
             val edgePull = remember(pagerState, threshold) {
-                EdgePull(pagerState, threshold, onTop = { pullDown() }, onBottom = { pullUp() })
+                EdgePull(pagerState, threshold, searchReveal, onTop = { pullDown() })
             }
 
             VerticalPager(state = pagerState, modifier = Modifier.fillMaxSize().nestedScroll(edgePull)) { page ->
@@ -111,14 +110,15 @@ fun HomeScreen(
 private val EdgePullThreshold = 56.dp
 
 /**
- * Overscroll past the first page (down) or the last page (up). Only gestures that start on that page count,
- * so paging back to the first page and continuing doesn't also pull down the shade.
+ * Overscroll past the first page (down) pulls the notification shade once it passes [threshold]. Overscroll past
+ * the last page (up) drags the search panel up with the finger, and releasing settles it open or closed.
+ * Only gestures that start on that page count, so paging to an end and continuing doesn't trigger either.
  */
 private class EdgePull(
     private val pager: PagerState,
     private val threshold: Float,
+    private val search: SearchReveal,
     private val onTop: () -> Unit,
-    private val onBottom: () -> Unit,
 ) : NestedScrollConnection {
     private var inGesture = false
     private var startedAtTop = false
@@ -127,31 +127,43 @@ private class EdgePull(
     private var fired = false
 
     override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
-        if (source == NestedScrollSource.UserInput && !inGesture) {
+        if (source != NestedScrollSource.UserInput) return Offset.Zero
+        if (!inGesture) {
             inGesture = true
             startedAtTop = !pager.canScrollBackward
             startedAtBottom = !pager.canScrollForward
             pull = 0f
             fired = false
         }
+        // While the search panel is partly up, every movement drives it rather than the pager.
+        if (search.progress > 0f) {
+            search.dragBy(available.y)
+            return Offset(0f, available.y)
+        }
         return Offset.Zero
     }
 
     override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
-        if (source != NestedScrollSource.UserInput || fired || available.y == 0f) return Offset.Zero
+        if (source != NestedScrollSource.UserInput || available.y == 0f) return Offset.Zero
+        if (startedAtBottom && available.y < 0f) {
+            search.dragBy(available.y)
+            return Offset(0f, available.y)
+        }
+        if (fired) return Offset.Zero
         pull = if (pull != 0f && (pull > 0) != (available.y > 0)) available.y else pull + available.y
         if (startedAtTop && pull > threshold) {
             fired = true
             onTop()
-        } else if (startedAtBottom && pull < -threshold) {
-            fired = true
-            onBottom()
         }
         return Offset.Zero
     }
 
     override suspend fun onPreFling(available: Velocity): Velocity {
         inGesture = false
+        if (search.progress > 0f) {
+            search.settle(available.y)
+            return available
+        }
         return Velocity.Zero
     }
 }
